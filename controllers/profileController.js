@@ -1,61 +1,90 @@
 const profiles = require("../models/profileModel");
 
-function getAllProfiles(req, res) {
-    res.json(profiles);
-}
-
-function getProfileById(req, res) {
-    const id = Number(req.params.id);
-    const profile = profiles.find(p => p.id === id);
-
-    if (!profile) {
-        return res.status(404).json({ error: "Profile not found" });
+async function getAllProfiles(req, res, next) {
+    try {
+        const result = await profiles.getAllProfiles(req.query.title);
+        res.json(result);
+    } catch (error) {
+        next(error);
     }
-
-    res.json(profile);
 }
 
-let nextId = Math.max(0, ...profiles.map(p => p.id)) + 1;
+async function getProfileById(req, res, next) {
+    try {
+        const id = Number(req.params.id);
 
-function createProfile(req, res) {
-    const profile = {
-        id: nextId++,
-        name: req.body.name,
-        email: req.body.email,
-        title: req.body.title,
-        biography: req.body.biography
-    };
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+            return res.status(400).json({ error: "Invalid ID" });
+        }
 
-    profiles.push(profile);
-    res.status(201).json(profile);
-}
+        const profile = await profiles.getProfileById(id);
 
-function updateProfile(req, res) {
-    const id = Number(req.params.id);
-    const profile = profiles.find(p => p.id === id);
+        if (!profile) {
+            return res.status(404).json({ error: "Profile not found" });
+        }
 
-    if (!profile) {
-        return res.status(404).json({ error: "Profile not found" });
+        res.json(profile);
+    } catch (error) {
+        next(error);
     }
-
-    profile.name = req.body.name;
-    profile.email = req.body.email;
-    profile.title = req.body.title;
-    profile.biography = req.body.biography;
-
-    res.json(profile);
 }
 
-function deleteProfile(req, res) {
-    const id = Number(req.params.id);
-    const index = profiles.findIndex(p => p.id === id);
+async function createProfile(req, res, next) {
+    try {
+        const { name, email, professional_title, bio } = req.body;
 
-    if (index === -1) {
-        return res.status(404).json({ error: "Profile not found" });
+        const profile = await profiles.createProfile(
+            name, email, professional_title, bio
+        );
+
+        res.status(201).json(profile);
+    } catch (error) {
+        next(error);
     }
+}
 
-    profiles.splice(index, 1);
-    res.json({ message: "Profile deleted" });
+async function updateProfile(req, res, next) {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+            return res.status(400).json({ error: "Invalid ID" });
+        }
+
+        const { name, email, professional_title, bio } = req.body;
+
+        const profile = await profiles.updateProfile(
+            id, name, email, professional_title, bio
+        );
+
+        if (!profile) {
+            return res.status(404).json({ error: "Profile not found" });
+        }
+
+        res.json(profile);
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function deleteProfile(req, res, next) {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+            return res.status(400).json({ error: "Invalid ID" });
+        }
+
+        const deleted = await profiles.deleteProfile(id);
+
+        if (!deleted) {
+            return res.status(404).json({ error: "Profile not found" });
+        }
+
+        res.status(204).send();
+    } catch (error) {
+        next(error);
+    }
 }
 
 module.exports = {
